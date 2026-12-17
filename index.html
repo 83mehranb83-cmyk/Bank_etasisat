@@ -100,6 +100,17 @@ body.dark.pink-day .cartbar{background:linear-gradient(120deg,#633047,#8b4265)}
 .unitbadge{font-size:11px;padding:4px 8px;border-radius:20px;background:var(--soft);color:var(--g)}
 @media(max-width:600px){.unitline{align-items:flex-start}.unitline .main{flex-basis:100%}.unitmetric{gap:5px}.unitmetric>div{padding:8px 4px}}
 @media print{body.unit-report-print .top,body.unit-report-print .tabs,body.unit-report-print .bottomnav,body.unit-report-print .cartbar,body.unit-report-print #projects,body.unit-report-print #search,body.unit-report-print #buy,body.unit-report-print #catalog,body.unit-report-print #favorites,body.unit-report-print #units>.panel:not(:nth-child(4)){display:none!important}body.unit-report-print #units{display:block!important}body.unit-report-print #units .panel{box-shadow:none;border:0}}
+
+/* Faster unit fitting picker */
+#uPickCats{overflow-x:auto;flex-wrap:nowrap;padding-bottom:5px}
+#uPickCats .sizechip{white-space:nowrap;flex:0 0 auto}
+.u-pick-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.u-pick-row .main{flex:1;min-width:0}
+.u-pick-row b{display:block;font-size:13px}
+.u-pick-row small{color:var(--muted);font-size:11px}
+.u-pick-row input{width:68px;flex:0 0 68px;padding:8px;text-align:center}
+.u-pick-row button{padding:8px 10px;white-space:nowrap}
+@media(max-width:600px){.u-pick-row{gap:6px}.u-pick-row input{width:58px;flex-basis:58px}.u-pick-row button{font-size:12px;padding:8px}}
 </style></head><body>
 <header class="top"><div class="brand"><div class="mark">ب</div><div><h1>بانک اتصالات تأسیسات</h1><p>انتخاب دقیق، فهرست مرتب</p></div><button class="themebtn" id="themeToggle" aria-label="تغییر حالت روشن و تاریک">☾</button></div></header>
 <main class="wrap"><div class="stats"><div class="stat"><small>پروژه‌های ثبت‌شده</small><strong id="sp">۰</strong></div><div class="stat"><small>قلم ثبت‌شده</small><strong id="si">۰</strong></div><div class="stat"><small>اقلام خرید</small><strong id="sb">۰</strong></div></div>
@@ -124,10 +135,15 @@ body.dark.pink-day .cartbar{background:linear-gradient(120deg,#633047,#8b4265)}
   <div class="row" style="margin-top:10px"><button class="secondary" id="uCopy">کپی الگوی همین شماره واحد از طبقه اول</button><button class="secondary" id="uCopyAll">اعمال الگوی طبقه اول برای همه طبقات</button></div>
  </div>
  <div class="panel" style="margin-top:13px">
-  <h2>ثبت اتصالات موردنیاز</h2>
-  <div class="grid"><div><label>گروه اتصال</label><select id="uCat"></select></div><div><label>نام اتصال</label><select id="uFit"></select></div><div><label>تعداد موردنیاز</label><input id="uNeed" type="number" min="1" step="1" value="1"></div></div>
-  <div class="row"><button class="primary" id="uAddNeed">ثبت نیاز این فضا</button></div>
-  <div id="uPlanList" style="margin-top:12px"></div>
+  <h2>افزودن اتصالات این فضا</h2>
+  <p class="notice" style="margin-top:0">اتصال را جست‌وجو کن یا دسته‌اش را انتخاب کن؛ تعداد را کنار همان اتصال وارد کن و افزودن را بزن.</p>
+  <input id="uPickSearch" class="search" placeholder="🔎 جستجوی نام اتصال یا سایز…">
+  <div class="quickfilters" id="uPickCats"></div>
+  <div class="quickfilters"><button class="sizechip active" id="uPickAll">همه</button><button class="sizechip" id="uPickFav">★ پرکاربردها</button></div>
+  <div id="uPickList"></div><div id="uPickStatus" class="notice" aria-live="polite"></div>
+  <div class="divider" style="border-top:1px solid var(--line);margin:14px 0"></div>
+  <h3>اتصالات ثبت‌شده برای این فضا</h3>
+  <div id="uPlanList" style="margin-top:8px"></div>
  </div>
  <div class="panel" style="margin-top:13px">
   <div class="head"><h2>موجودی انبار مرکزی</h2><span class="pill" id="uStockCount">۰ قلم</span></div>
@@ -448,6 +464,19 @@ function uWithdrawn(f,u,a,cat,fit){return unitWithdrawals.filter(x=>x.floor===f&
 function uStock(cat,fit){return Number(centralStock[stockKey(cat,fit)]||0)}
 function uFitOptions(catId,fitId){let c=$(catId).value||cats[0];$(fitId).innerHTML=fitsFor(c).map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join('')||'<option value="">ابتدا اتصال را در بانک اتصالات ثبت کن</option>'}
 function uRefreshSelectors(){options($('uCat'),cats);options($('uStockCat'),cats);uFitOptions('uCat','uFit');uFitOptions('uStockCat','uStockFit')}
+let uPickCat='',uPickQuery='',uPickFav=false;
+function uRenderPicker(){
+ const catsHtml=['همه گروه‌ها',...cats];
+ $('uPickCats').innerHTML=catsHtml.map((c,i)=>'<button class="sizechip '+((i===0&&!uPickCat||c===uPickCat)?'active':'')+'" data-upickcat="'+(i===0?'':esc(c))+'">'+esc(c)+'</button>').join('');
+ const q=normText(uPickQuery);
+ let arr=catalog.filter(x=>(!uPickCat||x.cat===uPickCat)&&(!uPickFav||x.favorite)&&(!q||normText(x.name).includes(q)||normText(x.cat).includes(q)));
+ arr.sort((a,b)=>(Number(!!b.favorite)-Number(!!a.favorite))||a.name.localeCompare(b.name,'fa'));
+ $('uPickList').innerHTML=arr.length?'<div class="list">'+arr.map((x,i)=>'<div class="u-pick-row"><div class="main"><b>'+(x.favorite?'★ ':'')+esc(x.name)+'</b><small>'+esc(x.cat)+(x.favorite?' · پرکاربرد':'')+'</small></div><input type="number" min="1" step="1" value="1" aria-label="تعداد '+esc(x.name)+'" data-upickqty="'+i+'"><button class="primary" data-upickadd="'+i+'">افزودن</button></div>').join('')+'</div>':('<div class="empty">'+(q?'اتصالی با این عبارت پیدا نشد.':'برای دیدن اتصالات، یک گروه را انتخاب کن یا نام اتصال را جست‌وجو کن.')+'</div>');
+ $('uPickList').querySelectorAll('[data-upickadd]').forEach(btn=>btn.onclick=()=>{const x=arr[+btn.dataset.upickadd],input=$('uPickList').querySelector('[data-upickqty="'+btn.dataset.upickadd+'"]'),qty=Math.floor(Number(input?.value)||0);if(qty<1){alert('تعداد باید حداقل ۱ باشد.');return}const {f,u,a}=uCurrent(),rows=uRows(f,u,a),old=rows.find(r=>r.cat===x.cat&&r.fit===x.name);if(old)old.need=Number(old.need)+qty;else rows.push({cat:x.cat,fit:x.name,need:qty});unitPlans[uKey(f,u,a)]=rows;if(f!==1)unitPlanCustom[uKey(f,u,a)]=true;if(f===1)uAutoCopyFromFirst(u,a);saveUnits();uRender();uRenderReport();$('uPickStatus').textContent='✓ '+x.name+' به تعداد '+fa(qty)+' اضافه شد.';input.value=1;});
+ $('uPickCats').querySelectorAll('[data-upickcat]').forEach(btn=>btn.onclick=()=>{uPickCat=btn.dataset.upickcat;uPickFav=false;uRenderPicker()});
+ $('uPickAll').classList.toggle('active',!uPickFav);$('uPickFav').classList.toggle('active',uPickFav);
+}
+
 function uAutoCopyFromFirst(unit,area){const source=unitPlans[uKey(1,unit,area)];if(!source)return;for(let floor=2;floor<=7;floor++){const key=uKey(floor,unit,area);if(!unitPlans[key]||unitPlanCustom[key]!==true){unitPlans[key]=source.map(x=>({...x}));unitPlanCustom[key]=false}}}
 function uRender(){
  const {f,u,a}=uCurrent(),areaName=U_AREAS.find(x=>x.id===a).name;
@@ -479,14 +508,18 @@ function uRenderLedger(){
  root.querySelectorAll('[data-ucancel]').forEach(btn=>btn.onclick=()=>{const i=unitWithdrawals.findIndex(w=>w.id===btn.dataset.ucancel);if(i<0)return;const w=unitWithdrawals[i];if(!confirm('برداشت '+w.qty+' عدد برای طبقه '+w.floor+' واحد '+w.unit+' لغو شود و به انبار برگردد؟'))return;centralStock[stockKey(w.cat,w.fit)]=uStock(w.cat,w.fit)+Number(w.qty);unitWithdrawals.splice(i,1);saveUnits();uRender();uRenderStock();uRenderReport();uRenderLedger()});
 }
 $('uFloor').onchange=uRender;$('uUnit').onchange=uRender;$('uArea').onchange=uRender;
+$('uPickSearch').oninput=()=>{uPickQuery=$('uPickSearch').value;uRenderPicker()};
+$('uPickAll').onclick=()=>{uPickFav=false;uRenderPicker()};
+$('uPickFav').onclick=()=>{uPickFav=!uPickFav;uRenderPicker()};
+
 $('uCat').onchange=()=>uFitOptions('uCat','uFit');$('uStockCat').onchange=()=>uFitOptions('uStockCat','uStockFit');
-$('uAddNeed').onclick=()=>{const {f,u,a}=uCurrent(),cat=$('uCat').value,fit=$('uFit').value,need=Math.floor(Number($('uNeed').value)||0);if(!fit||need<1){alert('اتصال و تعداد موردنیاز را درست انتخاب کن.');return}const rows=uRows(f,u,a),old=rows.find(x=>x.cat===cat&&x.fit===fit);if(old)old.need=Number(old.need)+need;else rows.push({cat,fit,need});unitPlans[uKey(f,u,a)]=rows;if(f!==1)unitPlanCustom[uKey(f,u,a)]=true;if(f===1)uAutoCopyFromFirst(u,a);saveUnits();$('uNeed').value=1;uRender();uRenderReport();alert('نیاز این بخش ثبت شد.'+(f===1?' و الگوی این فضا برای واحد متناظر طبقات بعدی کپی شد.':''))};
+
 $('uAddStock').onclick=()=>{const cat=$('uStockCat').value,fit=$('uStockFit').value,qty=Math.floor(Number($('uStockQty').value)||0);if(!fit||qty<1){alert('اتصال و تعداد موجودی را درست انتخاب کن.');return}const key=stockKey(cat,fit);centralStock[key]=uStock(cat,fit)+qty;saveUnits();$('uStockQty').value=1;uRenderStock();uRender();uRenderReport()};
 $('uCopy').onclick=()=>{const {f,u,a}=uCurrent();if(f===1){alert('طبقه اول الگوی اصلی است.');return}const src=unitPlans[uKey(1,u,a)];if(!src){alert('برای همین واحد و همین فضا در طبقه اول هنوز الگویی ثبت نشده است.');return}if(!confirm('الگوی طبقه اول برای این واحد و فضا جایگزین شود؟ برداشت‌های قبلی دست‌نخورده می‌مانند.'))return;unitPlans[uKey(f,u,a)]=src.map(x=>({...x}));unitPlanCustom[uKey(f,u,a)]=true;saveUnits();uRender();uRenderReport()};
 $('uCopyAll').onclick=()=>{if(!confirm('الگوهای ثبت‌شده طبقه اول برای واحدهای متناظر طبقات ۲ تا ۷ کپی شوند؟ واحدهایی که قبلاً اطلاعات مستقل دارند بازنویسی نمی‌شوند.'))return;let count=0;U_AREAS.forEach(a=>{for(let u=1;u<=16;u++){const src=unitPlans[uKey(1,u,a.id)];if(!src)continue;for(let f=2;f<=7;f++){const key=uKey(f,u,a.id);if(!unitPlans[key]||unitPlanCustom[key]!==true){unitPlans[key]=src.map(x=>({...x}));unitPlanCustom[key]=false;count++}}}});saveUnits();uRender();uRenderReport();alert('الگوها برای '+fa(count)+' بخش واحد کپی شدند.')};
 $('uExport').onclick=()=>{document.body.classList.add('unit-report-print');window.print();setTimeout(()=>document.body.classList.remove('unit-report-print'),800)};
 document.querySelectorAll('.tab[data-tab="units"]').forEach(b=>b.addEventListener('click',()=>{uRefreshSelectors();uRender();uRenderStock();uRenderReport();uRenderLedger()}));
-uRefreshSelectors();uRender();uRenderStock();uRenderReport();uRenderLedger();
+uRefreshSelectors();uRenderPicker();uRender();uRenderStock();uRenderReport();uRenderLedger();
 
 stats();renderProjects();renderSearch();renderBuy();renderCatalog();sync('pc','pf');sync('bc','bf');
 
