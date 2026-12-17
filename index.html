@@ -457,6 +457,7 @@ let unitPlanCustom=JSON.parse(localStorage.getItem('plumb_unit_plan_custom_v1')|
 let centralStock=JSON.parse(localStorage.getItem('plumb_central_stock_v1')||'{}');
 let unitWithdrawals=JSON.parse(localStorage.getItem('plumb_unit_withdrawals_v1')||'[]');
 const uKey=(f,u,a)=>f+'-'+u+'-'+a, stockKey=(c,n)=>c+'||'+n;
+function uNumber(value){const digits=String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));return Number(digits.replace(/[,٬،\s]/g,''))}
 function saveUnits(){localStorage.setItem('plumb_unit_plans_v1',JSON.stringify(unitPlans));localStorage.setItem('plumb_unit_plan_custom_v1',JSON.stringify(unitPlanCustom));localStorage.setItem('plumb_central_stock_v1',JSON.stringify(centralStock));localStorage.setItem('plumb_unit_withdrawals_v1',JSON.stringify(unitWithdrawals))}
 function uCurrent(){return {f:Number($('uFloor').value),u:Number($('uUnit').value),a:$('uArea').value}}
 function uRows(f,u,a){return unitPlans[uKey(f,u,a)]||[]}
@@ -514,7 +515,7 @@ $('uPickFav').onclick=()=>{uPickFav=!uPickFav;uRenderPicker()};
 
 $('uCat').onchange=()=>uFitOptions('uCat','uFit');$('uStockCat').onchange=()=>uFitOptions('uStockCat','uStockFit');
 
-$('uAddStock').onclick=()=>{const cat=$('uStockCat').value,fit=$('uStockFit').value,qty=Math.floor(Number($('uStockQty').value)||0);if(!fit||qty<1){alert('اتصال و تعداد موجودی را درست انتخاب کن.');return}const key=stockKey(cat,fit);centralStock[key]=uStock(cat,fit)+qty;saveUnits();$('uStockQty').value=1;uRenderStock();uRender();uRenderReport()};
+$('uAddStock').onclick=()=>{const cat=$('uStockCat').value,fit=$('uStockFit').value,qty=Math.floor(uNumber($('uStockQty').value)||0);if(!cat||!fit){alert('ابتدا گروه و نام اتصال را انتخاب کن.');return}if(!Number.isFinite(qty)||qty<1){alert('تعداد موجودی باید حداقل ۱ باشد. اعداد فارسی و انگلیسی قابل قبول‌اند.');$('uStockQty').focus();return}const key=stockKey(cat,fit);centralStock[key]=uStock(cat,fit)+qty;saveUnits();$('uStockQty').value=1;uRenderStock();uRender();uRenderReport();alert('موجودی '+fit+' به تعداد '+fa(qty)+' به انبار مرکزی اضافه شد.')};
 $('uCopy').onclick=()=>{const {f,u,a}=uCurrent();if(f===1){alert('طبقه اول الگوی اصلی است.');return}const src=unitPlans[uKey(1,u,a)];if(!src){alert('برای همین واحد و همین فضا در طبقه اول هنوز الگویی ثبت نشده است.');return}if(!confirm('الگوی طبقه اول برای این واحد و فضا جایگزین شود؟ برداشت‌های قبلی دست‌نخورده می‌مانند.'))return;unitPlans[uKey(f,u,a)]=src.map(x=>({...x}));unitPlanCustom[uKey(f,u,a)]=true;saveUnits();uRender();uRenderReport()};
 $('uCopyAll').onclick=()=>{if(!confirm('الگوهای ثبت‌شده طبقه اول برای واحدهای متناظر طبقات ۲ تا ۷ کپی شوند؟ واحدهایی که قبلاً اطلاعات مستقل دارند بازنویسی نمی‌شوند.'))return;let count=0;U_AREAS.forEach(a=>{for(let u=1;u<=16;u++){const src=unitPlans[uKey(1,u,a.id)];if(!src)continue;for(let f=2;f<=7;f++){const key=uKey(f,u,a.id);if(!unitPlans[key]||unitPlanCustom[key]!==true){unitPlans[key]=src.map(x=>({...x}));unitPlanCustom[key]=false;count++}}}});saveUnits();uRender();uRenderReport();alert('الگوها برای '+fa(count)+' بخش واحد کپی شدند.')};
 $('uExport').onclick=()=>{document.body.classList.add('unit-report-print');window.print();setTimeout(()=>document.body.classList.remove('unit-report-print'),800)};
