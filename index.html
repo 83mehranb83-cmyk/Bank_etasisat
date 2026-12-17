@@ -509,7 +509,7 @@ function uRenderLedger(){
 }
 $('uFloor').onchange=uRender;$('uUnit').onchange=uRender;$('uArea').onchange=uRender;
 $('uPickSearch').oninput=()=>{uPickQuery=$('uPickSearch').value;uRenderPicker()};
-$('uPickAll').onclick=()=>{uPickFav=false;uRenderPicker()};
+$('uPickAll').onclick=()=>{uPickFav=false;uPickCat='';uRenderPicker()};
 $('uPickFav').onclick=()=>{uPickFav=!uPickFav;uRenderPicker()};
 
 $('uCat').onchange=()=>uFitOptions('uCat','uFit');$('uStockCat').onchange=()=>uFitOptions('uStockCat','uStockFit');
@@ -518,7 +518,7 @@ $('uAddStock').onclick=()=>{const cat=$('uStockCat').value,fit=$('uStockFit').va
 $('uCopy').onclick=()=>{const {f,u,a}=uCurrent();if(f===1){alert('طبقه اول الگوی اصلی است.');return}const src=unitPlans[uKey(1,u,a)];if(!src){alert('برای همین واحد و همین فضا در طبقه اول هنوز الگویی ثبت نشده است.');return}if(!confirm('الگوی طبقه اول برای این واحد و فضا جایگزین شود؟ برداشت‌های قبلی دست‌نخورده می‌مانند.'))return;unitPlans[uKey(f,u,a)]=src.map(x=>({...x}));unitPlanCustom[uKey(f,u,a)]=true;saveUnits();uRender();uRenderReport()};
 $('uCopyAll').onclick=()=>{if(!confirm('الگوهای ثبت‌شده طبقه اول برای واحدهای متناظر طبقات ۲ تا ۷ کپی شوند؟ واحدهایی که قبلاً اطلاعات مستقل دارند بازنویسی نمی‌شوند.'))return;let count=0;U_AREAS.forEach(a=>{for(let u=1;u<=16;u++){const src=unitPlans[uKey(1,u,a.id)];if(!src)continue;for(let f=2;f<=7;f++){const key=uKey(f,u,a.id);if(!unitPlans[key]||unitPlanCustom[key]!==true){unitPlans[key]=src.map(x=>({...x}));unitPlanCustom[key]=false;count++}}}});saveUnits();uRender();uRenderReport();alert('الگوها برای '+fa(count)+' بخش واحد کپی شدند.')};
 $('uExport').onclick=()=>{document.body.classList.add('unit-report-print');window.print();setTimeout(()=>document.body.classList.remove('unit-report-print'),800)};
-document.querySelectorAll('.tab[data-tab="units"]').forEach(b=>b.addEventListener('click',()=>{uRefreshSelectors();uRender();uRenderStock();uRenderReport();uRenderLedger()}));
+document.querySelectorAll('.tab[data-tab="units"]').forEach(b=>b.addEventListener('click',()=>{uRefreshSelectors();uRenderPicker();uRender();uRenderStock();uRenderReport();uRenderLedger()}));
 uRefreshSelectors();uRenderPicker();uRender();uRenderStock();uRenderReport();uRenderLedger();
 
 stats();renderProjects();renderSearch();renderBuy();renderCatalog();sync('pc','pf');sync('bc','bf');
